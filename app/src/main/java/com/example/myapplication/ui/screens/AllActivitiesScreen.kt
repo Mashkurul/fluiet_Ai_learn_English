@@ -52,7 +52,7 @@ fun AllActivitiesScreen(
             contentPadding = PaddingValues(vertical = 16.dp)
         ) {
             items(allActivities) { activity ->
-                ActivityCard(
+                 ActivityCard(
                     activity = activity,
                     onClick = { onActivityClick(activity.id) }
                 )
