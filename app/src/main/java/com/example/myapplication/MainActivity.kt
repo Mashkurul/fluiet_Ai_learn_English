@@ -167,12 +167,24 @@ fun FluentUpApp() {
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(Screen.Home.route) {
+                val milestoneMsg = dashboardViewModel.milestoneMessage
+                LaunchedEffect(milestoneMsg) {
+                    milestoneMsg?.let { msg ->
+                        snackbarHostState.showSnackbar(msg)
+                        dashboardViewModel.clearMilestoneMessage()
+                    }
+                }
+
                 HomeScreen(
                     userProfile = dashboardViewModel.userProfile,
                     dailyTasks = dashboardViewModel.dailyTasks,
                     completedCount = dashboardViewModel.completedTasksCount,
                     totalCount = dashboardViewModel.totalTasksCount,
                     progressPercentage = dashboardViewModel.progressPercentage,
+                    currentStreak = dashboardViewModel.currentStreak,
+                    longestStreak = dashboardViewModel.longestStreak,
+                    weeklyStreakStatus = dashboardViewModel.weeklyStreakStatus,
+                    nextMilestone = dashboardViewModel.nextMilestone,
                     onTaskClick = { taskId ->
                         dashboardViewModel.markTaskCompleted(taskId)
                         when (taskId) {
@@ -194,6 +206,11 @@ fun FluentUpApp() {
                                 "games" -> navController.navigate(Screen.Games.route)
                                 else -> navController.navigate(next.route)
                             }
+                        }
+                    },
+                    onStreakClick = {
+                        scope.launch {
+                            snackbarHostState.showSnackbar("🔥 Current Streak: ${dashboardViewModel.currentStreak} Days! Longest: ${dashboardViewModel.longestStreak} Days.")
                         }
                     },
                     onActivityClick = { activityId ->

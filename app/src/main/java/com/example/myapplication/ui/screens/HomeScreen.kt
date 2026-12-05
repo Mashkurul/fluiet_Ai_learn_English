@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -32,8 +33,13 @@ fun HomeScreen(
     completedCount: Int = 0,
     totalCount: Int = 5,
     progressPercentage: Int = 0,
+    currentStreak: Int = 0,
+    longestStreak: Int = 0,
+    weeklyStreakStatus: List<Boolean> = listOf(false, false, false, false, false, false, false),
+    nextMilestone: Int = 3,
     onTaskClick: (String) -> Unit = {},
     onContinueClick: () -> Unit = {},
+    onStreakClick: () -> Unit = {},
     onActivityClick: (String) -> Unit = {},
     onViewAllClick: () -> Unit = {},
     onDailyGoalClick: () -> Unit = {},
@@ -120,7 +126,18 @@ fun HomeScreen(
             )
         }
 
-        // 2. Daily Learning Goal Card
+        // 2. Learning Streak Card
+        item {
+            StreakCard(
+                currentStreak = currentStreak,
+                longestStreak = longestStreak,
+                weeklyStatus = weeklyStreakStatus,
+                nextMilestone = nextMilestone,
+                onClick = onStreakClick
+            )
+        }
+
+        // 3. Daily Learning Goal Card
         item {
             DailyGoalCard(
                 currentMinutes = userProfile.currentMinutes,
@@ -129,7 +146,7 @@ fun HomeScreen(
             )
         }
 
-        // 2.5 Daily Learning Plan Card
+        // 3.5 Daily Learning Plan Card
         if (dailyTasks.isNotEmpty()) {
             item {
                 DailyPlanCard(
@@ -143,7 +160,7 @@ fun HomeScreen(
             }
         }
 
-        // 3. Word of the Day Banner
+        // 4. Word of the Day Banner
         item {
             WordOfTheDayCard(
                 word = userProfile.wordOfTheDay,
@@ -152,7 +169,7 @@ fun HomeScreen(
             )
         }
 
-        // 4. Learning Activities Section Header
+        // 5. Learning Activities Section Header
         item {
             Spacer(modifier = Modifier.height(8.dp))
             Row(
@@ -181,12 +198,122 @@ fun HomeScreen(
             }
         }
 
-        // 5. Learning Activities List
+        // 6. Learning Activities List
         items(activities) { activity ->
             LearningActivityCard(
                 activity = activity,
                 onClick = { onActivityClick(activity.id) }
             )
+        }
+    }
+}
+
+@Composable
+fun StreakCard(
+    currentStreak: Int,
+    longestStreak: Int,
+    weeklyStatus: List<Boolean>,
+    nextMilestone: Int,
+    onClick: () -> Unit
+) {
+    val daysOfWeek = listOf("M", "T", "W", "T", "F", "S", "S")
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .shadow(4.dp, RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFFEF3C7),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.LocalFireDepartment,
+                                contentDescription = "Streak",
+                                tint = Color(0xFFD97706),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = "$currentStreak Day Streak! 🔥",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Text(
+                            text = "Longest Record: $longestStreak Days",
+                            style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = PurplePrimary.copy(alpha = 0.15f)
+                ) {
+                    Text(
+                        text = "Next: ${nextMilestone}d",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, color = PurplePrimary)
+                    )
+                }
+            }
+
+            // Weekly Activity Indicator (Mon - Sun)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                weeklyStatus.forEachIndexed { index, isActive ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isActive) Color(0xFF16A34A) else MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (isActive) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = daysOfWeek[index],
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = if (isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                    }
+                }
+            }
         }
     }
 }
