@@ -51,11 +51,11 @@ fun LevelSelectionScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "Select Difficulty Level",
+                text = "Select Difficulty & Mode",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
             )
             Text(
-                text = "Master each level to unlock the next challenge.",
+                text = "Pass the Final Exam (≥80%) to unlock the next level.",
                 style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
             )
         }
@@ -63,19 +63,24 @@ fun LevelSelectionScreen(
         val difficulties = listOf(GameDifficulty.BEGINNER, GameDifficulty.MEDIUM, GameDifficulty.HARD)
 
         LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             items(difficulties.size) { index ->
                 val diff = difficulties[index]
                 val progress = viewModel.getLevelProgress(gameId, diff)
 
-                LevelCard(
+                LevelCardWithExam(
                     difficulty = diff,
                     progress = progress,
-                    onClick = {
+                    onPracticeClick = {
                         if (progress.isUnlocked) {
-                            viewModel.selectDifficulty(diff)
+                            viewModel.selectDifficulty(diff, mode = "practice")
+                        }
+                    },
+                    onExamClick = {
+                        if (progress.isUnlocked) {
+                            viewModel.selectDifficulty(diff, mode = "exam")
                         }
                     }
                 )
@@ -85,10 +90,11 @@ fun LevelSelectionScreen(
 }
 
 @Composable
-fun LevelCard(
+fun LevelCardWithExam(
     difficulty: GameDifficulty,
     progress: com.example.myapplication.data.model.LevelProgress,
-    onClick: () -> Unit
+    onPracticeClick: () -> Unit,
+    onExamClick: () -> Unit
 ) {
     val cardColor = if (progress.isUnlocked) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
     val accentColor = when (difficulty) {
@@ -100,8 +106,7 @@ fun LevelCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(if (progress.isUnlocked) 3.dp else 0.dp, RoundedCornerShape(20.dp))
-            .clickable(enabled = progress.isUnlocked, onClick = onClick),
+            .shadow(if (progress.isUnlocked) 3.dp else 0.dp, RoundedCornerShape(20.dp)),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = cardColor)
     ) {
@@ -169,8 +174,8 @@ fun LevelCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(imageVector = Icons.Default.CheckCircle, contentDescription = "Completed", tint = Color(0xFF16A34A), modifier = Modifier.size(14.dp))
-                            Text("Completed", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, color = Color(0xFF16A34A)))
+                            Icon(imageVector = Icons.Default.CheckCircle, contentDescription = "Exam Passed", tint = Color(0xFF16A34A), modifier = Modifier.size(14.dp))
+                            Text("Exam Passed", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, color = Color(0xFF16A34A)))
                         }
                     }
                 }
@@ -178,7 +183,6 @@ fun LevelCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Stats row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -189,35 +193,52 @@ fun LevelCard(
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
                 )
                 Text(
-                    text = "Accuracy: ${progress.accuracy}%",
+                    text = if (progress.isCompleted) "Status: Passed" else "Status: Not Passed",
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = FontWeight.SemiBold,
-                        color = if (progress.accuracy >= 70) Color(0xFF16A34A) else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (progress.isCompleted) Color(0xFF16A34A) else Color(0xFFD97706)
                     )
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
-            LinearProgressIndicator(
-                progress = { progress.accuracy / 100f },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = accentColor,
-            )
-
             if (!progress.isUnlocked) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 val requirementText = when (difficulty) {
-                    GameDifficulty.MEDIUM -> "Requirement: Complete Beginner with ≥ 70% accuracy."
-                    GameDifficulty.HARD -> "Requirement: Complete Medium with ≥ 80% accuracy."
+                    GameDifficulty.MEDIUM -> "Requirement: Pass Beginner Final Exam (≥80%)."
+                    GameDifficulty.HARD -> "Requirement: Pass Medium Final Exam (≥80%)."
                     else -> ""
                 }
                 Text(
                     text = requirementText,
                     style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFDC2626), fontWeight = FontWeight.Medium)
                 )
+            } else {
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onPracticeClick,
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Practice", fontWeight = FontWeight.Bold)
+                    }
+
+                    Button(
+                        onClick = onExamClick,
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = accentColor)
+                    ) {
+                        Icon(imageVector = Icons.Default.Assignment, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Final Exam", fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }

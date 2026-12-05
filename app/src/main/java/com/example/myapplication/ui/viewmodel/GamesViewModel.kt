@@ -3,21 +3,24 @@ package com.example.myapplication.ui.viewmodel
 import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import com.example.myapplication.data.local.ExamData
 import com.example.myapplication.data.local.GrammarData
 import com.example.myapplication.data.local.GuessWordData
 import com.example.myapplication.data.local.MemoryMatchData
 import com.example.myapplication.data.local.ScrambleData
 import com.example.myapplication.data.local.SentenceBuilderData
 import com.example.myapplication.data.local.VocabularyData
+import com.example.myapplication.data.model.ExamQuestion
+import com.example.myapplication.data.model.ExamResult
 import com.example.myapplication.data.model.GameDifficulty
 import com.example.myapplication.data.model.GrammarQuestion
 import com.example.myapplication.data.model.GuessWordQuestion
 import com.example.myapplication.data.model.LevelProgress
 import com.example.myapplication.data.model.MemoryCard
-import com.example.myapplication.data.model.MemoryPair
 import com.example.myapplication.data.model.ScrambleWord
 import com.example.myapplication.data.model.SentenceItem
 import com.example.myapplication.data.model.VocabQuestion
@@ -34,8 +37,12 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
     var activeGame by mutableStateOf<String?>(null)
         private set
 
-    // Selected Difficulty Screen State: null = Level Select, GameDifficulty = Playing
+    // Selected Difficulty Screen State: null = Level Select, GameDifficulty = Playing or Examining
     var selectedDifficulty by mutableStateOf<GameDifficulty?>(null)
+        private set
+
+    // Mode: "practice" or "exam"
+    var activeMode by mutableStateOf("practice")
         private set
 
     // --- Active Game Session State ---
@@ -49,6 +56,23 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var isGameFinished by mutableStateOf(false)
         private set
+
+    // --- Examination State ---
+    var examQuestions by mutableStateOf<List<ExamQuestion>>(emptyList())
+        private set
+    var currentExamIndex by mutableStateOf(0)
+        private set
+    val examSelectedAnswers = mutableStateMapOf<Int, String>()
+    var examTimeRemainingSeconds by mutableStateOf(300) // 5 minutes
+        private set
+    var isExamActive by mutableStateOf(false)
+        private set
+    var isExamFinished by mutableStateOf(false)
+        private set
+    var examResult by mutableStateOf<ExamResult?>(null)
+        private set
+    private var examTimerJob: Job? = null
+    private var examStartTimeMillis = 0L
 
     // --- Vocab Quiz State ---
     var vocabQuestions by mutableStateOf<List<VocabQuestion>>(emptyList())
@@ -136,19 +160,30 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
     fun openGameHub(gameId: String) {
         activeGame = gameId
         selectedDifficulty = null
+        activeMode = "practice"
         isGameFinished = false
+        isExamActive = false
+        isExamFinished = false
         memoryTimerJob?.cancel()
+        examTimerJob?.cancel()
     }
 
     fun exitGame() {
         activeGame = null
         selectedDifficulty = null
+        activeMode = "practice"
         memoryTimerJob?.cancel()
+        examTimerJob?.cancel()
     }
 
-    fun selectDifficulty(difficulty: GameDifficulty) {
+    fun selectDifficulty(difficulty: GameDifficulty, mode: String = "practice") {
         selectedDifficulty = difficulty
-        startActiveGameSession(activeGame!!, difficulty)
+        activeMode = mode
+        if (mode == "exam") {
+            startExamSession(activeGame!!, difficulty)
+        } else {
+            startActiveGameSession(activeGame!!, difficulty)
+        }
     }
 
     private fun startActiveGameSession(gameId: String, difficulty: GameDifficulty) {
@@ -157,6 +192,7 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
         incorrectAnswersCount = 0
         isGameFinished = false
         memoryTimerJob?.cancel()
+        examTimerJob?.cancel()
 
         when (gameId) {
             "vocab" -> {
@@ -220,38 +256,123 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- Progress & Unlocking Logic ---
-    fun getLevelProgress(gameId: String, difficulty: GameDifficulty): LevelProgress {
-        val bestKey = "${gameId}_${difficulty.name.lowercase()}_best"
-        val accKey = "${gameId}_${difficulty.name.lowercase()}_acc"
-        val compKey = "${gameId}_${difficulty.name.lowercase()}_comp"
+    // --- Examination Session Logic ---
+    private fun startExamSession(gameId: String, difficulty: GameDifficulty) {
+        examQuestions = ExamData.getExamQuestions(gameId, difficulty)
+        currentExamIndex = 0
+        examSelectedAnswers.clear()
+        examTimeRemainingSeconds = 300 // 5 minutes
+        isExamActive = true
+        isExamFinished = false
+        examResult = null
+        examStartTimeMillis = System.currentTimeMillis()
+        examTimerJob?.cancel()
 
-        val best = prefs.getInt(bestKey, 0)
-        val acc = prefs.getInt(accKey, 0)
-        val comp = prefs.getBoolean(compKey, false)
+        examTimerJob = CoroutineScope(Dispatchers.Main).launch {
+            while (isExamActive && examTimeRemainingSeconds > 0) {
+                delay(1000L)
+                examTimeRemainingSeconds--
+                if (examTimeRemainingSeconds <= 0) {
+                    submitExam()
+                }
+            }
+        }
+    }
+
+    fun answerExamQuestion(index: Int, answer: String) {
+        examSelectedAnswers[index] = answer
+    }
+
+    fun nextExamQuestion() {
+        if (currentExamIndex < examQuestions.size - 1) {
+            currentExamIndex++
+        }
+    }
+
+    fun previousExamQuestion() {
+        if (currentExamIndex > 0) {
+            currentExamIndex--
+        }
+    }
+
+    fun submitExam() {
+        if (!isExamActive) return
+        isExamActive = false
+        examTimerJob?.cancel()
+
+        val total = examQuestions.size
+        var correct = 0
+        examQuestions.forEachIndexed { index, q ->
+            val userAns = examSelectedAnswers[index]?.trim() ?: ""
+            if (userAns.equals(q.correctAnswer.trim(), ignoreCase = true)) {
+                correct++
+            }
+        }
+        val incorrect = total - correct
+        val accuracy = if (total > 0) (correct * 100) / total else 0
+        val passed = accuracy >= 80
+        val timeTaken = ((System.currentTimeMillis() - examStartTimeMillis) / 1000).toInt()
+        val earnedScore = correct * 10
+
+        examResult = ExamResult(
+            score = earnedScore,
+            correctCount = correct,
+            incorrectCount = incorrect,
+            totalCount = total,
+            accuracy = accuracy,
+            timeTakenSeconds = timeTaken,
+            passed = passed
+        )
+        isExamFinished = true
+
+        // Save exam progress & unlock rule
+        val gameId = activeGame!!
+        val diffName = selectedDifficulty!!.name.lowercase()
+        val examPassedKey = "${gameId}_${diffName}_exam_passed"
+        val examBestKey = "${gameId}_${diffName}_exam_best"
+
+        val currentBest = prefs.getInt(examBestKey, 0)
+        val newBest = if (earnedScore > currentBest) earnedScore else currentBest
+
+        val editor = prefs.edit().putInt(examBestKey, newBest)
+        if (passed) {
+            editor.putBoolean(examPassedKey, true)
+        }
+        editor.apply()
+    }
+
+    fun retakeExam() {
+        startExamSession(activeGame!!, selectedDifficulty!!)
+    }
+
+    // --- Progress & Unlocking Logic (Exam-based) ---
+    fun getLevelProgress(gameId: String, difficulty: GameDifficulty): LevelProgress {
+        val examBestKey = "${gameId}_${difficulty.name.lowercase()}_exam_best"
+        val examPassedKey = "${gameId}_${difficulty.name.lowercase()}_exam_passed"
+        val practiceBestKey = "${gameId}_${difficulty.name.lowercase()}_best"
+
+        val best = prefs.getInt(examBestKey, prefs.getInt(practiceBestKey, 0))
+        val passed = prefs.getBoolean(examPassedKey, false)
 
         val unlocked = when (difficulty) {
             GameDifficulty.BEGINNER -> true
             GameDifficulty.MEDIUM -> {
-                val begComp = prefs.getBoolean("${gameId}_beginner_comp", false)
-                val begAcc = prefs.getInt("${gameId}_beginner_acc", 0)
-                begComp && begAcc >= 70
+                // Unlocked only if Beginner Exam is passed
+                prefs.getBoolean("${gameId}_beginner_exam_passed", false)
             }
             GameDifficulty.HARD -> {
-                val medComp = prefs.getBoolean("${gameId}_medium_comp", false)
-                val medAcc = prefs.getInt("${gameId}_medium_acc", 0)
-                medComp && medAcc >= 80
+                // Unlocked only if Medium Exam is passed
+                prefs.getBoolean("${gameId}_medium_exam_passed", false)
             }
         }
 
-        return LevelProgress(bestScore = best, accuracy = acc, isCompleted = comp, isUnlocked = unlocked)
+        return LevelProgress(bestScore = best, accuracy = if (passed) 100 else 0, isCompleted = passed, isUnlocked = unlocked)
     }
 
     private fun saveGameResults(gameId: String, difficulty: GameDifficulty, finalScore: Int, correct: Int, total: Int) {
         val accuracy = if (total > 0) (correct * 100) / total else 0
         val bestKey = "${gameId}_${difficulty.name.lowercase()}_best"
         val accKey = "${gameId}_${difficulty.name.lowercase()}_acc"
-        val compKey = "${gameId}_${difficulty.name.lowercase()}_comp"
 
         val currentBest = prefs.getInt(bestKey, 0)
         val newBest = if (finalScore > currentBest) finalScore else currentBest
@@ -259,12 +380,9 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
         val currentAcc = prefs.getInt(accKey, 0)
         val newAcc = if (accuracy > currentAcc) accuracy else currentAcc
 
-        val isCompleted = accuracy >= 70 || prefs.getBoolean(compKey, false)
-
         prefs.edit()
             .putInt(bestKey, newBest)
             .putInt(accKey, newAcc)
-            .putBoolean(compKey, isCompleted)
             .apply()
     }
 
@@ -296,7 +414,6 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
         }
         memoryCards = list.shuffled()
 
-        // Start timer
         memoryTimerJob = CoroutineScope(Dispatchers.Main).launch {
             while (!isMemoryFinished) {
                 delay(1000L)
@@ -322,7 +439,6 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
             val card2 = memoryCards[index]
 
             if (card1.pairId == card2.pairId && card1.id != card2.id) {
-                // Match!
                 val matchedCards = memoryCards.toMutableList()
                 matchedCards[firstIdx] = matchedCards[firstIdx].copy(isMatched = true)
                 matchedCards[index] = matchedCards[index].copy(isMatched = true)
@@ -339,7 +455,6 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
                     saveGameResults("memory", selectedDifficulty!!, score, memoryMatches, memoryTotalPairs)
                 }
             } else {
-                // Mismatch, flip back after delay
                 CoroutineScope(Dispatchers.Main).launch {
                     delay(800L)
                     val resetCards = memoryCards.toMutableList()

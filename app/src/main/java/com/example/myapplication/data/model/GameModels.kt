@@ -52,6 +52,24 @@ data class SentenceItem(
     val correctWords: List<String>
 )
 
+data class ExamQuestion(
+    val questionOrWord: String,
+    val options: List<String>,
+    val correctAnswer: String,
+    val explanationEn: String,
+    val explanationBn: String
+)
+
+data class ExamResult(
+    val score: Int,
+    val correctCount: Int,
+    val incorrectCount: Int,
+    val totalCount: Int,
+    val accuracy: Int,
+    val timeTakenSeconds: Int,
+    val passed: Boolean
+)
+
 data class LevelProgress(
     val bestScore: Int,
     val accuracy: Int,
