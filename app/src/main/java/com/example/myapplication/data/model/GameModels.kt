@@ -1,0 +1,41 @@
+package com.example.myapplication.data.model
+
+enum class GameDifficulty(val title: String, val description: String) {
+    BEGINNER("Beginner", "Basic words, simple grammar & everyday sentences."),
+    MEDIUM("Medium", "Intermediate vocabulary, challenging grammar & expressions."),
+    HARD("Hard", "Advanced vocabulary, complex structures & expert practice.")
+}
+
+data class VocabQuestion(
+    val word: String,
+    val banglaMeaning: String,
+    val options: List<String>,
+    val example: String,
+    val exampleBangla: String
+)
+
+data class ScrambleWord(
+    val word: String,
+    val hint: String
+)
+
+data class GuessWordQuestion(
+    val word: String,
+    val hint: String
+)
+
+data class GrammarQuestion(
+    val topic: String,
+    val question: String,
+    val options: List<String>,
+    val correctAnswer: String,
+    val explanationEn: String,
+    val explanationBn: String
+)
+
+data class LevelProgress(
+    val bestScore: Int,
+    val accuracy: Int,
+    val isCompleted: Boolean,
+    val isUnlocked: Boolean
+)
