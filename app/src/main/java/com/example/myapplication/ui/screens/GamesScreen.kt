@@ -38,6 +38,8 @@ fun GamesScreen() {
                 "scramble" -> "Word Scramble"
                 "guess" -> "Guess the Word"
                 "grammar" -> "Grammar Challenge"
+                "memory" -> "Memory Match"
+                "sentence" -> "Sentence Builder"
                 else -> "Game"
             }
             LevelSelectionScreen(
@@ -67,11 +69,14 @@ fun GamesScreen() {
                 "scramble" -> WordScrambleScreen(onBackClick = { viewModel.openGameHub("scramble") }, viewModel = viewModel)
                 "guess" -> GuessWordScreen(onBackClick = { viewModel.openGameHub("guess") }, viewModel = viewModel)
                 "grammar" -> GrammarChallengeScreen(onBackClick = { viewModel.openGameHub("grammar") }, viewModel = viewModel)
+                "memory" -> MemoryMatchScreen(onBackClick = { viewModel.openGameHub("memory") }, viewModel = viewModel)
+                "sentence" -> SentenceBuilderScreen(onBackClick = { viewModel.openGameHub("sentence") }, viewModel = viewModel)
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GamesHubScreen(
     onSelectGame: (String) -> Unit
@@ -105,7 +110,7 @@ fun GamesHubScreen(
                         Text("Play & Learn Offline", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Boost your English vocabulary, spelling, and grammar skills with 4 fun interactive offline games across 3 difficulty levels.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                    Text("Boost your English vocabulary, spelling, and grammar skills with 6 fun interactive offline games across 3 difficulty levels.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
                 }
             }
         }
@@ -160,6 +165,30 @@ fun GamesHubScreen(
                 iconTint = Color(0xFFDB2777),
                 iconBg = Color(0xFFFCE7F3),
                 onClick = { onSelectGame("grammar") }
+            )
+        }
+
+        // Game 5 Card: Memory Match
+        item {
+            GameHubCardItem(
+                title = "Memory Match",
+                subtitle = "Match English words with their Bangla meanings.",
+                icon = Icons.Default.GridOn,
+                iconTint = Color(0xFF0284C7),
+                iconBg = Color(0xFFE0F2FE),
+                onClick = { onSelectGame("memory") }
+            )
+        }
+
+        // Game 6 Card: Sentence Builder
+        item {
+            GameHubCardItem(
+                title = "Sentence Builder",
+                subtitle = "Arrange scrambled words into correct English sentences.",
+                icon = Icons.Default.FormatListBulleted,
+                iconTint = Color(0xFF9333EA),
+                iconBg = Color(0xFFF3E8FF),
+                onClick = { onSelectGame("sentence") }
             )
         }
     }

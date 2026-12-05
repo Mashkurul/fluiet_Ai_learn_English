@@ -33,6 +33,25 @@ data class GrammarQuestion(
     val explanationBn: String
 )
 
+data class MemoryPair(
+    val english: String,
+    val bangla: String
+)
+
+data class MemoryCard(
+    val id: Int,
+    val pairId: Int,
+    val text: String,
+    val isEnglish: Boolean,
+    val isFaceUp: Boolean = false,
+    val isMatched: Boolean = false
+)
+
+data class SentenceItem(
+    val banglaHint: String,
+    val correctWords: List<String>
+)
+
 data class LevelProgress(
     val bestScore: Int,
     val accuracy: Int,

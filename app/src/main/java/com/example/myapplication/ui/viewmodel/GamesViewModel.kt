@@ -8,19 +8,29 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import com.example.myapplication.data.local.GrammarData
 import com.example.myapplication.data.local.GuessWordData
+import com.example.myapplication.data.local.MemoryMatchData
 import com.example.myapplication.data.local.ScrambleData
+import com.example.myapplication.data.local.SentenceBuilderData
 import com.example.myapplication.data.local.VocabularyData
 import com.example.myapplication.data.model.GameDifficulty
 import com.example.myapplication.data.model.GrammarQuestion
 import com.example.myapplication.data.model.GuessWordQuestion
 import com.example.myapplication.data.model.LevelProgress
+import com.example.myapplication.data.model.MemoryCard
+import com.example.myapplication.data.model.MemoryPair
 import com.example.myapplication.data.model.ScrambleWord
+import com.example.myapplication.data.model.SentenceItem
 import com.example.myapplication.data.model.VocabQuestion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class GamesViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("FluentUpGamesPrefs", Context.MODE_PRIVATE)
 
-    // Active Screen State: null = Hub, "vocab", "scramble", "guess", "grammar"
+    // Active Screen State: null = Hub, "vocab", "scramble", "guess", "grammar", "memory", "sentence"
     var activeGame by mutableStateOf<String?>(null)
         private set
 
@@ -90,15 +100,50 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
     var isGrammarAnswered by mutableStateOf(false)
         private set
 
+    // --- Memory Match State ---
+    var memoryCards by mutableStateOf<List<MemoryCard>>(emptyList())
+        private set
+    var memoryMoves by mutableStateOf(0)
+        private set
+    var memoryMatches by mutableStateOf(0)
+        private set
+    var memoryTotalPairs by mutableStateOf(0)
+        private set
+    var memorySecondsElapsed by mutableStateOf(0)
+        private set
+    var isMemoryFinished by mutableStateOf(false)
+        private set
+    private var firstSelectedMemoryIndex: Int? = null
+    private var isResolvingMemoryMatch = false
+    private var memoryTimerJob: Job? = null
+
+    // --- Sentence Builder State ---
+    var sentenceItems by mutableStateOf<List<SentenceItem>>(emptyList())
+        private set
+    var currentSentenceIndex by mutableStateOf(0)
+        private set
+    var availableSentenceWords by mutableStateOf<List<String>>(emptyList())
+        private set
+    var selectedSentenceWords by mutableStateOf<List<String>>(emptyList())
+        private set
+    var isSentenceChecked by mutableStateOf(false)
+        private set
+    var isSentenceCorrect by mutableStateOf(false)
+        private set
+    var showSentenceHint by mutableStateOf(false)
+        private set
+
     fun openGameHub(gameId: String) {
         activeGame = gameId
         selectedDifficulty = null
         isGameFinished = false
+        memoryTimerJob?.cancel()
     }
 
     fun exitGame() {
         activeGame = null
         selectedDifficulty = null
+        memoryTimerJob?.cancel()
     }
 
     fun selectDifficulty(difficulty: GameDifficulty) {
@@ -111,6 +156,7 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
         correctAnswersCount = 0
         incorrectAnswersCount = 0
         isGameFinished = false
+        memoryTimerJob?.cancel()
 
         when (gameId) {
             "vocab" -> {
@@ -157,6 +203,19 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
                 currentGrammarIndex = 0
                 selectedGrammarOption = null
                 isGrammarAnswered = false
+            }
+            "memory" -> {
+                startMemoryMatch()
+            }
+            "sentence" -> {
+                sentenceItems = when (difficulty) {
+                    GameDifficulty.BEGINNER -> SentenceBuilderData.beginner.shuffled()
+                    GameDifficulty.MEDIUM -> SentenceBuilderData.medium.shuffled()
+                    GameDifficulty.HARD -> SentenceBuilderData.hard.shuffled()
+                }
+                totalQuestionsCount = sentenceItems.size
+                currentSentenceIndex = 0
+                setupSentenceItem()
             }
         }
     }
@@ -207,6 +266,144 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
             .putInt(accKey, newAcc)
             .putBoolean(compKey, isCompleted)
             .apply()
+    }
+
+    // --- Memory Match Logic ---
+    fun startMemoryMatch() {
+        memoryTimerJob?.cancel()
+        memoryMoves = 0
+        memoryMatches = 0
+        memorySecondsElapsed = 0
+        isMemoryFinished = false
+        firstSelectedMemoryIndex = null
+        isResolvingMemoryMatch = false
+
+        val pairsPool = when (selectedDifficulty) {
+            GameDifficulty.BEGINNER -> MemoryMatchData.beginnerPairs.shuffled().take(4)
+            GameDifficulty.MEDIUM -> MemoryMatchData.mediumPairs.shuffled().take(6)
+            GameDifficulty.HARD -> MemoryMatchData.hardPairs.shuffled().take(8)
+            else -> MemoryMatchData.beginnerPairs.shuffled().take(4)
+        }
+
+        memoryTotalPairs = pairsPool.size
+        totalQuestionsCount = memoryTotalPairs
+
+        val list = mutableListOf<MemoryCard>()
+        var idCounter = 0
+        pairsPool.forEachIndexed { pairIndex, pair ->
+            list.add(MemoryCard(id = idCounter++, pairId = pairIndex, text = pair.english, isEnglish = true))
+            list.add(MemoryCard(id = idCounter++, pairId = pairIndex, text = pair.bangla, isEnglish = false))
+        }
+        memoryCards = list.shuffled()
+
+        // Start timer
+        memoryTimerJob = CoroutineScope(Dispatchers.Main).launch {
+            while (!isMemoryFinished) {
+                delay(1000L)
+                memorySecondsElapsed++
+            }
+        }
+    }
+
+    fun flipMemoryCard(index: Int) {
+        if (isResolvingMemoryMatch || memoryCards[index].isFaceUp || memoryCards[index].isMatched) return
+
+        val newCards = memoryCards.toMutableList()
+        newCards[index] = newCards[index].copy(isFaceUp = true)
+        memoryCards = newCards
+
+        val firstIdx = firstSelectedMemoryIndex
+        if (firstIdx == null) {
+            firstSelectedMemoryIndex = index
+        } else {
+            memoryMoves++
+            isResolvingMemoryMatch = true
+            val card1 = memoryCards[firstIdx]
+            val card2 = memoryCards[index]
+
+            if (card1.pairId == card2.pairId && card1.id != card2.id) {
+                // Match!
+                val matchedCards = memoryCards.toMutableList()
+                matchedCards[firstIdx] = matchedCards[firstIdx].copy(isMatched = true)
+                matchedCards[index] = matchedCards[index].copy(isMatched = true)
+                memoryCards = matchedCards
+                memoryMatches++
+                score += 15
+                correctAnswersCount++
+                firstSelectedMemoryIndex = null
+                isResolvingMemoryMatch = false
+
+                if (memoryMatches == memoryTotalPairs) {
+                    isMemoryFinished = true
+                    memoryTimerJob?.cancel()
+                    saveGameResults("memory", selectedDifficulty!!, score, memoryMatches, memoryTotalPairs)
+                }
+            } else {
+                // Mismatch, flip back after delay
+                CoroutineScope(Dispatchers.Main).launch {
+                    delay(800L)
+                    val resetCards = memoryCards.toMutableList()
+                    resetCards[firstIdx] = resetCards[firstIdx].copy(isFaceUp = false)
+                    resetCards[index] = resetCards[index].copy(isFaceUp = false)
+                    memoryCards = resetCards
+                    firstSelectedMemoryIndex = null
+                    isResolvingMemoryMatch = false
+                }
+                incorrectAnswersCount++
+            }
+        }
+    }
+
+    // --- Sentence Builder Logic ---
+    private fun setupSentenceItem() {
+        if (currentSentenceIndex < sentenceItems.size) {
+            val item = sentenceItems[currentSentenceIndex]
+            val shuffled = item.correctWords.shuffled()
+            availableSentenceWords = shuffled
+            selectedSentenceWords = emptyList()
+            isSentenceChecked = false
+            isSentenceCorrect = false
+            showSentenceHint = false
+        }
+    }
+
+    fun addWordToSentence(word: String) {
+        if (isSentenceChecked) return
+        availableSentenceWords = availableSentenceWords - word
+        selectedSentenceWords = selectedSentenceWords + word
+    }
+
+    fun removeWordFromSentence(word: String) {
+        if (isSentenceChecked) return
+        selectedSentenceWords = selectedSentenceWords - word
+        availableSentenceWords = availableSentenceWords + word
+    }
+
+    fun toggleSentenceHint() {
+        showSentenceHint = !showSentenceHint
+    }
+
+    fun checkSentenceAnswer() {
+        if (selectedSentenceWords.isEmpty() || isSentenceChecked) return
+        isSentenceChecked = true
+        val currentItem = sentenceItems[currentSentenceIndex]
+        isSentenceCorrect = (selectedSentenceWords == currentItem.correctWords)
+        if (isSentenceCorrect) {
+            score += 10
+            correctAnswersCount++
+        } else {
+            incorrectAnswersCount++
+        }
+    }
+
+    fun nextSentence() {
+        if (currentSentenceIndex < sentenceItems.size - 1) {
+            currentSentenceIndex++
+            setupSentenceItem()
+        } else {
+            isGameFinished = true
+            saveGameResults("sentence", selectedDifficulty!!, score, correctAnswersCount, totalQuestionsCount)
+        }
     }
 
     // --- Vocab Quiz Actions ---
