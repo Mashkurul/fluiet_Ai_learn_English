@@ -78,7 +78,7 @@ fun StoryScreen(
                 actions = {
                     if (currentScreen == "reader") {
                         IconButton(onClick = { viewModel.openAiTeacher() }) {
-                            Icon(imageVector = Icons.Default.SmartToy, contentDescription = "Ask AI Teacher", tint = MaterialTheme.colorScheme.primary)
+                            Icon(imageVector = Icons.Default.SmartToy, contentDescription = "Ask AI Teacher (Groq)", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 },
@@ -588,7 +588,7 @@ fun StoryResultsContent(viewModel: StoryViewModel) {
 @Composable
 fun StoryAiTeacherDialog(viewModel: StoryViewModel) {
     var questionInput by remember { mutableStateOf("") }
-    val aiAnswer = viewModel.aiAnswerText
+    val chatMessages = viewModel.storyChatMessages
     val isLoading = viewModel.isAiLoading
 
     AlertDialog(
@@ -596,55 +596,94 @@ fun StoryAiTeacherDialog(viewModel: StoryViewModel) {
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(imageVector = Icons.Default.SmartToy, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("Ask AI Story Teacher", fontWeight = FontWeight.Bold)
+                Text("AI Story Teacher (Groq)", fontWeight = FontWeight.Bold)
             }
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(350.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Ask anything about this story, sentence meanings, or grammar rules.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Ask questions about vocabulary, translations, or plot.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                
+                // Chat history list
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        .padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(chatMessages) { msg ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = if (msg.isUser) Arrangement.End else Arrangement.Start
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (msg.isUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                shadowElevation = 1.dp,
+                                modifier = Modifier.widthIn(max = 240.dp)
+                            ) {
+                                Text(
+                                    text = msg.text,
+                                    modifier = Modifier.padding(10.dp),
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = if (msg.isUser) Color.White else MaterialTheme.colorScheme.onSurface
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    if (isLoading) {
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Start
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surface
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                        Text("Groq is typing...", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = questionInput,
                     onValueChange = { questionInput = it },
-                    placeholder = { Text("e.g. What does this sentence mean?") },
+                    placeholder = { Text("Ask a follow-up question...") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    maxLines = 3
+                    maxLines = 2
                 )
-                if (isLoading) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("AI Story Teacher is thinking...", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                if (aiAnswer.isNotBlank()) {
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Text(
-                            text = aiAnswer,
-                            modifier = Modifier.padding(12.dp),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
             }
         },
         confirmButton = {
             Button(
-                onClick = { viewModel.askAiTeacher(questionInput) },
+                onClick = {
+                    val q = questionInput
+                    questionInput = ""
+                    viewModel.askAiTeacher(q)
+                },
                 enabled = questionInput.isNotBlank() && !isLoading,
                 shape = RoundedCornerShape(10.dp)
             ) {
-                Text("Ask AI")
+                Text("Send")
             }
         },
         dismissButton = {

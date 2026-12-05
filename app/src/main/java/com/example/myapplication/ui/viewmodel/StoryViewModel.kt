@@ -9,17 +9,17 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.BuildConfig
 import com.example.myapplication.data.local.StoryLibraryData
+import com.example.myapplication.data.model.ChatMessage
 import com.example.myapplication.data.model.StoryItem
 import com.example.myapplication.data.model.StoryProgress
 import com.example.myapplication.data.model.StoryVocabulary
-import com.example.myapplication.data.remote.GeminiService
+import com.example.myapplication.data.remote.GroqService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class StoryViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("FluentUpStoryPrefs", Context.MODE_PRIVATE)
-    private val geminiService = GeminiService(BuildConfig.GEMINI_API_KEY)
+    private val groqService = GroqService(BuildConfig.GROQ_API_KEY)
 
     val beginnerStories: List<StoryItem> = StoryLibraryData.beginnerStories
 
@@ -54,10 +54,10 @@ class StoryViewModel(application: Application) : AndroidViewModel(application) {
     var quizCorrectCount by mutableStateOf(0)
         private set
 
-    // AI Teacher State
+    // AI Teacher State (Groq)
     var isAiModalOpen by mutableStateOf(false)
         private set
-    var aiQuestionText by mutableStateOf("")
+    var storyChatMessages by mutableStateOf<List<ChatMessage>>(emptyList())
         private set
     var aiAnswerText by mutableStateOf("")
         private set
@@ -69,6 +69,13 @@ class StoryViewModel(application: Application) : AndroidViewModel(application) {
         currentScreen = "reader"
         selectedVocabWord = null
         prefs.edit().putBoolean("story_${story.id}_started", true).apply()
+
+        storyChatMessages = listOf(
+            ChatMessage(
+                text = "Hello! 👋 I'm your AI Story Teacher powered by Groq. Ask me anything about '${story.title}', vocabulary meanings, or grammar!",
+                isUser = false
+            )
+        )
     }
 
     fun backToHub() {
@@ -143,11 +150,10 @@ class StoryViewModel(application: Application) : AndroidViewModel(application) {
             .apply()
     }
 
-    // --- AI Story Teacher ---
+    // --- AI Story Teacher (Groq) ---
     fun openAiTeacher() {
         isAiModalOpen = true
         aiAnswerText = ""
-        aiQuestionText = ""
     }
 
     fun closeAiTeacher() {
@@ -159,26 +165,29 @@ class StoryViewModel(application: Application) : AndroidViewModel(application) {
         isAiLoading = true
         aiAnswerText = ""
 
-        val storyContext = selectedStory?.let {
-            "Current Story: '${it.title}'\nContent excerpt: ${it.englishParagraphs.joinToString(" ")}"
-        } ?: "General English Story Context"
+        val userMsg = ChatMessage(text = question.trim(), isUser = true)
+        storyChatMessages = storyChatMessages + userMsg
+
+        val storyTitle = selectedStory?.title ?: "English Story"
+        val storyExcerpt = selectedStory?.englishParagraphs?.joinToString(" ") ?: ""
 
         viewModelScope.launch {
             try {
-                val prompt = """
-                    You are FluentUp AI, a friendly English teacher reading a story with a beginner student.
-                    Context: $storyContext
-                    Student Question: $question
-                    
-                    Provide a clear, helpful, and friendly explanation in simple English followed by a Bangla translation/explanation.
-                """.trimIndent()
-
-                val response = withContext(Dispatchers.IO) {
-                    geminiService.generateDiaryFeedback(prompt)
+                val reply = groqService.generateStoryTeacherResponse(
+                    storyTitle = storyTitle,
+                    storyExcerpt = storyExcerpt,
+                    history = storyChatMessages
+                ) { retryMsg ->
+                    aiAnswerText = retryMsg
                 }
-                aiAnswerText = response
+                val aiMsg = ChatMessage(text = reply, isUser = false)
+                storyChatMessages = storyChatMessages + aiMsg
+                aiAnswerText = reply
             } catch (e: Exception) {
-                aiAnswerText = "Sorry, I couldn't reach the AI story teacher right now. Please check your network connection."
+                val errorMsg = e.localizedMessage ?: "Failed to reach Groq AI. Please check your internet connection."
+                aiAnswerText = errorMsg
+                val errorChatMsg = ChatMessage(text = "⚠️ $errorMsg", isUser = false)
+                storyChatMessages = storyChatMessages + errorChatMsg
             } finally {
                 isAiLoading = false
             }
