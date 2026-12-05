@@ -58,10 +58,25 @@ fun AIChatScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "AI Engine:",
-                style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "AI Engine:",
+                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                )
+                FilterChip(
+                    selected = viewModel.isFallbackEnabled,
+                    onClick = { viewModel.updateFallbackEnabled(!viewModel.isFallbackEnabled) },
+                    label = { Text(if (viewModel.isFallbackEnabled) "Fallback: ON" else "Fallback: OFF") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.primary
+                    )
+                )
+            }
+
             var showMenu by remember { mutableStateOf(false) }
             Box {
                 Surface(

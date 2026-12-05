@@ -1,9 +1,11 @@
 package com.example.myapplication.ui.viewmodel
 
+import android.app.Application
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.BuildConfig
 import com.example.myapplication.data.model.ChatMessage
@@ -11,9 +13,9 @@ import com.example.myapplication.data.remote.AIProvider
 import com.example.myapplication.data.repository.ChatRepository
 import kotlinx.coroutines.launch
 
-class ChatViewModel(
-    private val repository: ChatRepository = ChatRepository()
-) : ViewModel() {
+class ChatViewModel(application: Application) : AndroidViewModel(application) {
+    private val prefs = application.getSharedPreferences("FluentUpChatPrefs", Context.MODE_PRIVATE)
+    private val repository = ChatRepository()
 
     private val welcomeMessage = ChatMessage(
         text = "Hello! 👋 I'm your personal English teacher.\n\nLet's improve your English together!\n\nTell me, how was your day today?",
@@ -35,8 +37,16 @@ class ChatViewModel(
     var selectedProvider by mutableStateOf(AIProvider.GEMINI)
         private set
 
+    var isFallbackEnabled by mutableStateOf(prefs.getBoolean("is_fallback_enabled", true))
+        private set
+
     fun setProvider(provider: AIProvider) {
         selectedProvider = provider
+    }
+
+    fun updateFallbackEnabled(enabled: Boolean) {
+        isFallbackEnabled = enabled
+        prefs.edit().putBoolean("is_fallback_enabled", enabled).apply()
     }
 
     val isApiKeyValid: Boolean
@@ -65,7 +75,11 @@ class ChatViewModel(
 
         viewModelScope.launch {
             try {
-                val replyText = repository.sendMessage(messages, selectedProvider) { retryMsg ->
+                val replyText = repository.sendMessage(
+                    history = messages,
+                    provider = selectedProvider,
+                    fallbackEnabled = isFallbackEnabled
+                ) { retryMsg ->
                     statusMessage = retryMsg
                 }
                 val aiMsg = ChatMessage(text = replyText, isUser = false)
