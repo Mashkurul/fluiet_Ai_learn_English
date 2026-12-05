@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.myapplication.ui.viewmodel.ProgressViewModel
@@ -36,6 +37,7 @@ fun ProgressScreen(
     val weeklyMins = viewModel.weeklyStudyMinutes
     val totalWeekly = viewModel.totalWeeklyStudyTime
     val history = viewModel.learningHistory
+    val hasData = viewModel.hasAnyActivityData
 
     val daysOfWeek = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     val maxWeeklyMin = (weeklyMins.maxOrNull() ?: 60).coerceAtLeast(30)
@@ -75,7 +77,15 @@ fun ProgressScreen(
                             Text("Your English Milestone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("You have completed $activitiesToday daily plan activities today and mastered $vocabCount total vocabulary words!", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                        Text(
+                            text = if (hasData) {
+                                "You have completed $activitiesToday daily plan activities today and mastered $vocabCount total vocabulary words!"
+                            } else {
+                                "Start completing daily learning activities and games to build your real progress statistics."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        )
                     }
                 }
             }
@@ -97,13 +107,13 @@ fun ProgressScreen(
                     ) {
                         Text("Today's Statistics", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-                        StatRow(title = "Study Time Today", value = "$totalToday mins", icon = Icons.Default.Timer)
+                        StatRow(title = "Study Time Today", value = if (totalToday > 0) "$totalToday mins" else "0 mins", icon = Icons.Default.Timer)
                         StatRow(title = "Activities Completed", value = "$activitiesToday / 5", icon = Icons.Default.CheckCircle)
-                        StatRow(title = "Vocabulary Learned", value = "$vocabCount Words", icon = Icons.Default.MenuBook)
-                        StatRow(title = "Grammar Lessons", value = "$grammarCount Completed", icon = Icons.Default.School)
-                        StatRow(title = "Speaking Sessions", value = "$speakingCount Sessions", icon = Icons.Default.Mic)
-                        StatRow(title = "Games Played", value = "$gamesCount Games", icon = Icons.Default.Gamepad)
-                        StatRow(title = "Average Exam Score", value = "$avgExamScore%", icon = Icons.Default.EmojiEvents)
+                        StatRow(title = "Vocabulary Learned", value = if (vocabCount > 0) "$vocabCount Words" else "0 Words", icon = Icons.Default.MenuBook)
+                        StatRow(title = "Grammar Lessons", value = if (grammarCount > 0) "$grammarCount Completed" else "0 Completed", icon = Icons.Default.School)
+                        StatRow(title = "Speaking Sessions", value = if (speakingCount > 0) "$speakingCount Sessions" else "0 Sessions", icon = Icons.Default.Mic)
+                        StatRow(title = "Games Played", value = if (gamesCount > 0) "$gamesCount Games" else "0 Games", icon = Icons.Default.Gamepad)
+                        StatRow(title = "Average Exam Score", value = if (avgExamScore > 0) "$avgExamScore%" else "Not available", icon = Icons.Default.EmojiEvents)
                     }
                 }
             }
@@ -143,7 +153,6 @@ fun ProgressScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // Bar chart representation
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -186,41 +195,66 @@ fun ProgressScreen(
                 Text("Learning History", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
 
-            // History items
-            items(history) { item ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .shadow(1.dp, RoundedCornerShape(16.dp)),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+            if (history.isEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(imageVector = Icons.Default.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(36.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "${item.dayName}, ${item.dateStr}",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                            )
-                            Text(
-                                text = "Activities Completed: ${item.activitiesCompleted}/5",
-                                style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                text = "No learning history recorded yet. Complete activities to see your logs here.",
+                                style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                                textAlign = TextAlign.Center
                             )
                         }
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "${item.studyMinutes} mins",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            )
-                            Text(
-                                text = "Exam Avg: ${item.examPerformanceAvg}%",
-                                style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF16A34A), fontWeight = FontWeight.SemiBold)
-                            )
+                    }
+                }
+            } else {
+                // History items
+                items(history) { item ->
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(1.dp, RoundedCornerShape(16.dp)),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "${item.dayName}, ${item.dateStr}",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                )
+                                Text(
+                                    text = "Activities Completed: ${item.activitiesCompleted}/5",
+                                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "${item.studyMinutes} mins",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                )
+                                Text(
+                                    text = if (item.examPerformanceAvg > 0) "Exam Avg: ${item.examPerformanceAvg}%" else "No exam taken",
+                                    style = MaterialTheme.typography.bodySmall.copy(color = if (item.examPerformanceAvg > 0) Color(0xFF16A34A) else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                                )
+                            }
                         }
                     }
                 }

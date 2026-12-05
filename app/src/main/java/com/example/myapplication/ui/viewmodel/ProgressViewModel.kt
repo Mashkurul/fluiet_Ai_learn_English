@@ -43,6 +43,8 @@ class ProgressViewModel(application: Application) : AndroidViewModel(application
         private set
     var learningHistory by mutableStateOf<List<DailyHistoryItem>>(emptyList())
         private set
+    var hasAnyActivityData by mutableStateOf(false)
+        private set
 
     init {
         loadProgressData()
@@ -50,22 +52,22 @@ class ProgressViewModel(application: Application) : AndroidViewModel(application
 
     fun loadProgressData() {
         val today = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())
-        totalStudyMinutesToday = planPrefs.getInt("study_mins_$today", 15)
+        totalStudyMinutesToday = planPrefs.getInt("study_mins_$today", 0)
 
-        var completed = 0
+        var completedToday = 0
         val tasks = listOf("vocab_practice", "grammar_practice", "speaking_practice", "game_practice", "daily_review")
         tasks.forEach { taskId ->
-            if (planPrefs.getBoolean("task_$taskId", false)) completed++
+            if (planPrefs.getBoolean("task_$taskId", false)) completedToday++
         }
-        activitiesCompletedToday = completed
+        activitiesCompletedToday = completedToday
 
         val gameIds = listOf("vocab", "scramble", "guess", "grammar", "memory", "sentence")
         val diffs = listOf("beginner", "medium", "hard")
 
-        var vocabCount = 0
-        var grammarCount = 0
-        var speakingCount = planPrefs.getInt("speaking_sessions_count", 3)
-        var gamesCount = 0
+        var vocabWords = 0
+        var grammarLessons = planPrefs.getInt("grammar_completed_count", 0)
+        val speakingCount = planPrefs.getInt("speaking_sessions_count", 0)
+        var gamesPlayedCount = 0
         val examScores = mutableListOf<Int>()
 
         gameIds.forEach { gameId ->
@@ -76,9 +78,9 @@ class ProgressViewModel(application: Application) : AndroidViewModel(application
 
                 val best = gamesPrefs.getInt(bestKey, 0)
                 if (best > 0) {
-                    gamesCount++
-                    if (gameId == "vocab") vocabCount += 15
-                    if (gameId == "grammar") grammarCount += 5
+                    gamesPlayedCount++
+                    if (gameId == "vocab") vocabWords += 10
+                    if (gameId == "grammar") grammarLessons++
                 }
 
                 val examBest = gamesPrefs.getInt(examBestKey, 0)
@@ -88,11 +90,16 @@ class ProgressViewModel(application: Application) : AndroidViewModel(application
             }
         }
 
-        totalVocabLearned = vocabCount.coerceAtLeast(30)
-        grammarLessonsCompleted = grammarCount.coerceAtLeast(4)
-        speakingSessionsCompleted = speakingCount.coerceAtLeast(5)
-        totalGamesPlayed = gamesCount.coerceAtLeast(6)
-        averageExamScore = if (examScores.isNotEmpty()) examScores.average().toInt() else 85
+        if (planPrefs.getBoolean("task_vocab_practice", false)) vocabWords += 5
+        if (planPrefs.getBoolean("task_grammar_practice", false)) grammarLessons++
+
+        totalVocabLearned = vocabWords
+        grammarLessonsCompleted = grammarLessons
+        speakingSessionsCompleted = speakingCount
+        totalGamesPlayed = gamesPlayedCount
+        averageExamScore = if (examScores.isNotEmpty()) examScores.average().toInt() else 0
+
+        hasAnyActivityData = (totalStudyMinutesToday > 0 || activitiesCompletedToday > 0 || totalVocabLearned > 0 || grammarLessonsCompleted > 0 || speakingSessionsCompleted > 0 || totalGamesPlayed > 0 || examScores.isNotEmpty())
 
         val cal = Calendar.getInstance()
         val weeklyMins = mutableListOf<Int>()
@@ -107,18 +114,21 @@ class ProgressViewModel(application: Application) : AndroidViewModel(application
         for (i in 0..6) {
             val dateStr = dateFormat.format(cal.time)
             val dayName = dayNameFormat.format(cal.time)
-            val mins = planPrefs.getInt("study_mins_$dateStr", (15..35).random())
+            val mins = planPrefs.getInt("study_mins_$dateStr", 0)
             weeklyMins.add(mins)
 
-            historyList.add(
-                DailyHistoryItem(
-                    dateStr = displayFormat.format(cal.time),
-                    dayName = dayName,
-                    studyMinutes = mins,
-                    activitiesCompleted = if (i == 6) completed else (3..5).random(),
-                    examPerformanceAvg = if (examScores.isNotEmpty()) examScores.random() else 85
+            val dayCompleted = if (dateStr == today) completedToday else if (mins > 0) 1 else 0
+            if (mins > 0 || dayCompleted > 0) {
+                historyList.add(
+                    DailyHistoryItem(
+                        dateStr = displayFormat.format(cal.time),
+                        dayName = dayName,
+                        studyMinutes = mins,
+                        activitiesCompleted = dayCompleted,
+                        examPerformanceAvg = if (examScores.isNotEmpty()) examScores.first() else 0
+                    )
                 )
-            )
+            }
             cal.add(Calendar.DATE, 1)
         }
 
