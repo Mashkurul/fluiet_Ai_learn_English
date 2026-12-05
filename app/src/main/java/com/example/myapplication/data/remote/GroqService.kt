@@ -19,7 +19,7 @@ import javax.net.ssl.SSLException
 
 class GroqService(private val apiKey: String) {
     companion object {
-        private const val MODEL_NAME = "llama-3.3-70b-versatile"
+        private const val MODEL_NAME = "openai/gpt-oss-120b"
         private const val ENDPOINT_URL = "https://api.groq.com/openai/v1/chat/completions"
         private const val MAX_HISTORY_SIZE = 10
     }
