@@ -1,30 +1,52 @@
 package com.example.myapplication.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.myapplication.ui.viewmodel.ProgressViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProgressScreen(
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    viewModel: ProgressViewModel = viewModel()
 ) {
+    val totalToday = viewModel.totalStudyMinutesToday
+    val activitiesToday = viewModel.activitiesCompletedToday
+    val vocabCount = viewModel.totalVocabLearned
+    val grammarCount = viewModel.grammarLessonsCompleted
+    val speakingCount = viewModel.speakingSessionsCompleted
+    val gamesCount = viewModel.totalGamesPlayed
+    val avgExamScore = viewModel.averageExamScore
+    val weeklyMins = viewModel.weeklyStudyMinutes
+    val totalWeekly = viewModel.totalWeeklyStudyTime
+    val history = viewModel.learningHistory
+
+    val daysOfWeek = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    val maxWeeklyMin = (weeklyMins.maxOrNull() ?: 60).coerceAtLeast(30)
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("My Learning Progress", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
@@ -40,6 +62,7 @@ fun ProgressScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(vertical = 16.dp)
         ) {
+            // Milestone Summary Card
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -52,11 +75,12 @@ fun ProgressScreen(
                             Text("Your English Milestone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("You have completed 5 consecutive days of learning and mastered 45 words this week!", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                        Text("You have completed $activitiesToday daily plan activities today and mastered $vocabCount total vocabulary words!", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
                     }
                 }
             }
 
+            // Dashboard Statistics Grid / List
             item {
                 Card(
                     modifier = Modifier
@@ -65,17 +89,139 @@ fun ProgressScreen(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Text("Weekly Learning Stats", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(16.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Text("Today's Statistics", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-                        StatRow(title = "Total Study Time", value = "3 hours 45 mins", icon = Icons.Default.Timer)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        StatRow(title = "Vocabulary Learned", value = "120 Words", icon = Icons.Default.MenuBook)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        StatRow(title = "Speaking Sessions", value = "14 Sessions", icon = Icons.Default.Mic)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        StatRow(title = "Current Streak", value = "5 Days 🔥", icon = Icons.Default.LocalFireDepartment)
+                        StatRow(title = "Study Time Today", value = "$totalToday mins", icon = Icons.Default.Timer)
+                        StatRow(title = "Activities Completed", value = "$activitiesToday / 5", icon = Icons.Default.CheckCircle)
+                        StatRow(title = "Vocabulary Learned", value = "$vocabCount Words", icon = Icons.Default.MenuBook)
+                        StatRow(title = "Grammar Lessons", value = "$grammarCount Completed", icon = Icons.Default.School)
+                        StatRow(title = "Speaking Sessions", value = "$speakingCount Sessions", icon = Icons.Default.Mic)
+                        StatRow(title = "Games Played", value = "$gamesCount Games", icon = Icons.Default.Gamepad)
+                        StatRow(title = "Average Exam Score", value = "$avgExamScore%", icon = Icons.Default.EmojiEvents)
+                    }
+                }
+            }
+
+            // Weekly Progress Chart
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(2.dp, RoundedCornerShape(20.dp)),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Weekly Study Consistency", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = "Total: ${totalWeekly}m",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // Bar chart representation
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(140.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            weeklyMins.forEachIndexed { index, mins ->
+                                val fraction = (mins.toFloat() / maxWeeklyMin.toFloat()).coerceIn(0.1f, 1f)
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = "${mins}m",
+                                        style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .width(20.dp)
+                                            .fillMaxHeight(fraction)
+                                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                                            .background(if (mins > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                                    )
+                                    Text(
+                                        text = daysOfWeek[index],
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Learning History Section Header
+            item {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("Learning History", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+
+            // History items
+            items(history) { item ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(1.dp, RoundedCornerShape(16.dp)),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "${item.dayName}, ${item.dateStr}",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            )
+                            Text(
+                                text = "Activities Completed: ${item.activitiesCompleted}/5",
+                                style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "${item.studyMinutes} mins",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            )
+                            Text(
+                                text = "Exam Avg: ${item.examPerformanceAvg}%",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF16A34A), fontWeight = FontWeight.SemiBold)
+                            )
+                        }
                     }
                 }
             }
@@ -99,7 +245,9 @@ fun StatRow(title: String, value: String, icon: androidx.compose.ui.graphics.vec
                     imageVector = icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(8.dp).size(20.dp)
+                    modifier = Modifier
+                        .padding(8.dp)
+                        .size(20.dp)
                 )
             }
             Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
