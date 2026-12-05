@@ -360,4 +360,59 @@ class GeminiService(private val apiKey: String) {
 
         return@withContext finalResultText ?: throw Exception("Gemini [Error]: I'm temporarily busy right now. Please try again in a moment.")
     }
+
+    suspend fun generateDiaryFeedback(userText: String): String = withContext(Dispatchers.IO) {
+        val diaryInstruction = """
+            You are FluentUp AI, a friendly English teacher. Correct the user's English diary entry. Preserve its original meaning and writing style. Identify grammar, spelling, punctuation, and sentence structure mistakes.
+            
+            Provide your response strictly in the following format:
+            CORRECTED_VERSION: [Provide the corrected English diary text here]
+            BANGLA_EXPLANATION: [Provide explanation of corrections and feedback in simple Bangla here. If the writing is already correct, say so positively in Bangla.]
+        """.trimIndent()
+
+        val discovered = discoverModels()
+        val chatModel = discovered.chatModel
+        val endpointPath = "$BASE_URL/$chatModel:generateContent"
+
+        val root = JSONObject()
+        val contentsArray = JSONArray()
+        val contentObj = JSONObject().apply {
+            put("role", "user")
+            put("parts", JSONArray().put(JSONObject().put("text", "Please review and correct my diary entry:\n$userText")))
+        }
+        contentsArray.put(contentObj)
+        root.put("contents", contentsArray)
+
+        val systemInstruction = JSONObject().apply {
+            put("parts", JSONArray().put(JSONObject().put("text", diaryInstruction)))
+        }
+        root.put("systemInstruction", systemInstruction)
+
+        val generationConfig = JSONObject().apply {
+            put("temperature", 0.7)
+            put("maxOutputTokens", 512)
+        }
+        root.put("generationConfig", generationConfig)
+
+        val request = Request.Builder()
+            .url(endpointPath)
+            .addHeader("Content-Type", "application/json")
+            .addHeader("x-goog-api-key", apiKey)
+            .post(root.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            val responseBody = response.body?.string() ?: ""
+            if (response.isSuccessful) {
+                val jsonResponse = JSONObject(responseBody)
+                val candidates = jsonResponse.optJSONArray("candidates")
+                val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+                val rawText = parts?.optJSONObject(0)?.optString("text", "") ?: ""
+                return@withContext sanitizeAiResponse(rawText)
+            } else {
+                throw Exception("Gemini API Error [HTTP ${response.code}]: $responseBody")
+            }
+        }
+    }
 }
+
