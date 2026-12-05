@@ -13,15 +13,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun SpeakingScreen() {
-    PlaceholderFeatureScreen(
-        title = "Speaking Practice",
-        subtitle = "Improve your pronunciation and speaking fluency.",
-        icon = Icons.Default.Mic
-    )
-}
-
-@Composable
 fun ProfileScreen() {
     PlaceholderFeatureScreen(
         title = "My Profile & Stats",
