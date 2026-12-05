@@ -72,96 +72,95 @@ fun GamesScreen() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GamesHubScreen(
     onSelectGame: (String) -> Unit
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("English Learning Games", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp)
+    ) {
+        item {
+            Text(
+                text = "English Learning Games",
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
             )
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
-        ) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(imageVector = Icons.Default.Gamepad, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("Play & Learn Offline", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text("Boost your English vocabulary, spelling, and grammar skills with 4 fun interactive offline games across 3 difficulty levels.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(imageVector = Icons.Default.Gamepad, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text("Play & Learn Offline", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Boost your English vocabulary, spelling, and grammar skills with 4 fun interactive offline games across 3 difficulty levels.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
                 }
             }
+        }
 
-            item {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("Available Games", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            }
+        item {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("Available Games", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
 
-            // Game 1 Card: Vocabulary Quiz
-            item {
-                GameHubCardItem(
-                    title = "Vocabulary Quiz",
-                    subtitle = "Test knowledge with 100+ words and Bangla meanings.",
-                    icon = Icons.Default.Quiz,
-                    iconTint = Color(0xFFD97706),
-                    iconBg = Color(0xFFFEF3C7),
-                    onClick = { onSelectGame("vocab") }
-                )
-            }
+        // Game 1 Card: Vocabulary Quiz
+        item {
+            GameHubCardItem(
+                title = "Vocabulary Quiz",
+                subtitle = "Test knowledge with 100+ words and Bangla meanings.",
+                icon = Icons.Default.Quiz,
+                iconTint = Color(0xFFD97706),
+                iconBg = Color(0xFFFEF3C7),
+                onClick = { onSelectGame("vocab") }
+            )
+        }
 
-            // Game 2 Card: Word Scramble
-            item {
-                GameHubCardItem(
-                    title = "Word Scramble",
-                    subtitle = "Unscramble mixed letters with helpful Bangla hints.",
-                    icon = Icons.Default.Extension,
-                    iconTint = Color(0xFF16A34A),
-                    iconBg = Color(0xFFDCFCE7),
-                    onClick = { onSelectGame("scramble") }
-                )
-            }
+        // Game 2 Card: Word Scramble
+        item {
+            GameHubCardItem(
+                title = "Word Scramble",
+                subtitle = "Unscramble mixed letters with helpful Bangla hints.",
+                icon = Icons.Default.Extension,
+                iconTint = Color(0xFF16A34A),
+                iconBg = Color(0xFFDCFCE7),
+                onClick = { onSelectGame("scramble") }
+            )
+        }
 
-            // Game 3 Card: Guess the Word
-            item {
-                GameHubCardItem(
-                    title = "Guess the Word",
-                    subtitle = "Fill in missing letters with Bangla clues.",
-                    icon = Icons.Default.HelpOutline,
-                    iconTint = Color(0xFF4F46E5),
-                    iconBg = Color(0xFFE0E7FF),
-                    onClick = { onSelectGame("guess") }
-                )
-            }
+        // Game 3 Card: Guess the Word
+        item {
+            GameHubCardItem(
+                title = "Guess the Word",
+                subtitle = "Fill in missing letters with Bangla clues.",
+                icon = Icons.Default.HelpOutline,
+                iconTint = Color(0xFF4F46E5),
+                iconBg = Color(0xFFE0E7FF),
+                onClick = { onSelectGame("guess") }
+            )
+        }
 
-            // Game 4 Card: Grammar Challenge
-            item {
-                GameHubCardItem(
-                    title = "Grammar Challenge",
-                    subtitle = "Master 10 grammar topics with rules and examples.",
-                    icon = Icons.Default.School,
-                    iconTint = Color(0xFFDB2777),
-                    iconBg = Color(0xFFFCE7F3),
-                    onClick = { onSelectGame("grammar") }
-                )
-            }
+        // Game 4 Card: Grammar Challenge
+        item {
+            GameHubCardItem(
+                title = "Grammar Challenge",
+                subtitle = "Master 10 grammar topics with rules and examples.",
+                icon = Icons.Default.School,
+                iconTint = Color(0xFFDB2777),
+                iconBg = Color(0xFFFCE7F3),
+                onClick = { onSelectGame("grammar") }
+            )
         }
     }
 }
@@ -187,7 +186,7 @@ fun GameHubCardItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
