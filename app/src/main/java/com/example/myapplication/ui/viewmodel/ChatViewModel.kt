@@ -43,6 +43,7 @@ class ChatViewModel(
         get() = when (selectedProvider) {
             AIProvider.GEMINI -> BuildConfig.GEMINI_API_KEY.isNotBlank() && BuildConfig.GEMINI_API_KEY != "YOUR_GEMINI_API_KEY"
             AIProvider.GROQ -> BuildConfig.GROQ_API_KEY.isNotBlank() && BuildConfig.GROQ_API_KEY != "YOUR_GROQ_API_KEY"
+            AIProvider.CLOUDFLARE -> true // Cloudflare worker proxy requires no local API key
         }
 
     fun sendMessage(text: String) {
@@ -51,6 +52,7 @@ class ChatViewModel(
             errorMessage = when (selectedProvider) {
                 AIProvider.GEMINI -> "Gemini API key is missing or invalid. Please add your key to local.properties as gemini.api.key=YOUR_KEY"
                 AIProvider.GROQ -> "Groq API key is missing or invalid. Please add your key to local.properties as groq.api.key=YOUR_KEY"
+                AIProvider.CLOUDFLARE -> ""
             }
             return
         }

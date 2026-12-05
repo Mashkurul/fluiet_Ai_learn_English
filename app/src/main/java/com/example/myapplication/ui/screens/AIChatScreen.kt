@@ -78,6 +78,7 @@ fun AIChatScreen(
                             text = when (viewModel.selectedProvider) {
                                 AIProvider.GEMINI -> "✨ Google Gemini"
                                 AIProvider.GROQ -> "⚡ Groq AI"
+                                AIProvider.CLOUDFLARE -> "☁️ Cloudflare AI"
                             },
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.Bold,
@@ -120,6 +121,18 @@ fun AIChatScreen(
                             }
                         }
                     )
+                    DropdownMenuItem(
+                        text = { Text("Cloudflare AI") },
+                        onClick = {
+                            viewModel.setProvider(AIProvider.CLOUDFLARE)
+                            showMenu = false
+                        },
+                        leadingIcon = {
+                            if (viewModel.selectedProvider == AIProvider.CLOUDFLARE) {
+                                Icon(imageVector = Icons.Default.Check, contentDescription = null)
+                            }
+                        }
+                    )
                 }
             }
         }
@@ -138,6 +151,7 @@ fun AIChatScreen(
                         text = when (viewModel.selectedProvider) {
                             AIProvider.GEMINI -> "⚠️ Gemini API Key Missing"
                             AIProvider.GROQ -> "⚠️ Groq API Key Missing"
+                            AIProvider.CLOUDFLARE -> ""
                         },
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.Bold,
@@ -149,6 +163,7 @@ fun AIChatScreen(
                         text = when (viewModel.selectedProvider) {
                             AIProvider.GEMINI -> "Please add your API key to local.properties:\ngemini.api.key=YOUR_API_KEY"
                             AIProvider.GROQ -> "Please add your API key to local.properties:\ngroq.api.key=YOUR_API_KEY"
+                            AIProvider.CLOUDFLARE -> ""
                         },
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = Color(0xFF7F1D1D)
