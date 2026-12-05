@@ -169,6 +169,33 @@ fun FluentUpApp() {
             composable(Screen.Home.route) {
                 HomeScreen(
                     userProfile = dashboardViewModel.userProfile,
+                    dailyTasks = dashboardViewModel.dailyTasks,
+                    completedCount = dashboardViewModel.completedTasksCount,
+                    totalCount = dashboardViewModel.totalTasksCount,
+                    progressPercentage = dashboardViewModel.progressPercentage,
+                    onTaskClick = { taskId ->
+                        dashboardViewModel.markTaskCompleted(taskId)
+                        when (taskId) {
+                            "vocab_practice", "daily_review" -> navController.navigate("vocabulary")
+                            "grammar_practice" -> navController.navigate("grammar")
+                            "speaking_practice" -> navController.navigate(Screen.Speaking.route)
+                            "game_practice" -> navController.navigate(Screen.Games.route)
+                            else -> {}
+                        }
+                    },
+                    onContinueClick = {
+                        val next = dashboardViewModel.nextIncompleteTask
+                        if (next != null) {
+                            dashboardViewModel.markTaskCompleted(next.id)
+                            when (next.route) {
+                                "vocabulary" -> navController.navigate("vocabulary")
+                                "grammar" -> navController.navigate("grammar")
+                                "speaking" -> navController.navigate(Screen.Speaking.route)
+                                "games" -> navController.navigate(Screen.Games.route)
+                                else -> navController.navigate(next.route)
+                            }
+                        }
+                    },
                     onActivityClick = { activityId ->
                         when (activityId) {
                             "ai_conversation" -> navController.navigate(Screen.AIChat.route)
