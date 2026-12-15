@@ -14,6 +14,7 @@ const cleaningRoutes = require("./routes/cleaningRoutes");
 const watchmanRoutes = require("./routes/watchmanRoutes");
 const salesRoutes = require("./routes/salesRoutes");
 const employeeRoutes = require("./routes/employeeRoutes");
+const dashboardRoutes = require("./routes/dashboardRoutes");
 
 
 const app = express();
@@ -49,6 +50,7 @@ app.use("/api/cleaning", cleaningRoutes);
 app.use("/api/watchman", watchmanRoutes);
 app.use("/api/sales", salesRoutes);
 app.use("/api/employees", employeeRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`HAMBAA server running on port ${PORT}`);
